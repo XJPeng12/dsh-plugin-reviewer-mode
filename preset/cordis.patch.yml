@@ -15,20 +15,22 @@
             name: '@deepseek-ai/dsh-tool-fs'
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
           - id: tool-pwsh
             name: '@deepseek-ai/dsh-tool-pwsh'
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
-          - id: skill
-            name: '@deepseek-ai/dsh-skill'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
           - id: tool-present

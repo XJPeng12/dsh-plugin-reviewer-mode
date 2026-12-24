@@ -427,6 +427,8 @@ export function apply(ctx, rawConfig) {
 	};
 	registerRoute(1);
 
+	/* 临时诊断路由：返回全部预设的激活状态（含 broken 原因），排查用 */
+
 	return () => {
 		for (const d of [disposeTool, disposeGuard, disposeSection, disposeRoute]) {
 			try { if (typeof d === "function") d(); } catch (e) {}
