@@ -29,14 +29,14 @@ const MAX_BODY_BYTES = 16 * 1024;
 const WRITE_TOOLS = /^(write|edit|str_replace_editor|str-replace-editor|multi_edit|notebook_edit)$/i;
 const LOOPBACK_HOST = /^(?:127(?:\.\d{1,3}){3}|localhost|\[::1\])(?::\d{1,5})?$/i;
 
-/** 内置门禁条款段：AGENTS.md 备份缺失时的恢复来源（与 qa-gate-kit 组件一致）。 */
+/** 内置门禁条款段：AGENTS.md 备份缺失时的恢复来源；systemPrompt 注入共用。 */
 const DEFAULT_SECTION = `<!-- QA-GATE:START（本段由 审查者模式插件管理，勿手工编辑；开关：设置页「审查者模式」或 reviewer_mode 工具） -->
 ## 交付质量门禁（qa-review）
 
-> 生效开关：\`.dsh/qa-gate.json\` 的 \`enabled\` 字段与会话级覆盖（审查者模式设置页）。读到 \`"enabled": false\` 或本会话被单独关闭时，门禁对该会话豁免。
+> 生效开关：\`~/.dsh/reviewer-mode.json\` 的 \`enabled\` 字段与会话级覆盖（审查者模式设置页）。读到 \`"enabled": false\` 或本会话被单独关闭时，门禁对该会话豁免。
 
 6. 任何**产出文件的任务**（文档、网页、代码、脚本、数据、图表等），交付用户前必须走三步门禁：
-   - **先写验收单**：\`qa/<任务名>.acceptance.md\`（放任务工作目录），内容含需求背景（保留用户关键原话）、逐条可判定的验收条款（内容正确性 + 格式显示 + 交互行为）、成品路径；标准不明时先起草并请用户确认，不得在标准模糊时开写或开验。
+   - **先写验收单**：\`qa/<任务名>.acceptance.md\`（放任务工作目录），内容含需求背景（保留用户关键原话）、逐条可判定的验收条款（内容正确性 + 格式显示 + 交互行为）、成品路径；**用户指定技能/规范中的规则（如 Word 编辑规则、团队模板约定）必须逐条转化为验收条款并注明来源**；标准不明时先起草并请用户确认，不得在标准模糊时开写或开验。
    - **独立审查**：实现完成后由独立审查者按 \`qa-review\` 技能 SOP 审查（子代理/preset 会话均可，不得自查自过）。审查含视觉验收：Office 文档用 office 渲染逐页读图检查排版格式，网页用真实浏览器截图读图检查文字/布局/交互。
    - **PASS 才交付**：FAIL 时按返工单修复并复审，全清零后连同审查报告一起交付。
 7. 审查者纪律：不轻信执行者自我报告、不修改被审产物、结论必须附可复现证据（截图/命令输出/行号）。
@@ -72,7 +72,6 @@ function paths(ctx) {
 		sectionFile: join(dsh, "reviewer-mode.section.md"),
 		skill: join(dsh, "skills", "qa-review", "SKILL.md"),
 		preset: "E:/deepseek/qa-reviewer-preset/cordis.patch.yml",
-		hooks: join(dsh, "qa-gate-v2", "hooks", "hooks.json"),
 	};
 }
 
@@ -117,7 +116,6 @@ function gateStatus(ctx) {
 			agentsRule: hasAgentsSection(readAgents(paths(ctx).agents)) || existsSync(paths(ctx).sectionFile) ? "installed" : "missing",
 			skill: existsSync(paths(ctx).skill) ? "installed" : "missing",
 			preset: existsSync(paths(ctx).preset) ? "installed" : "missing",
-			hooks: existsSync(paths(ctx).hooks) ? "installed" : "missing",
 		},
 	};
 }
@@ -242,7 +240,7 @@ function installSection(ctx) {
 		text: () => {
 			try {
 				const model = readGate(ctx);
-				return effectiveGate(model, undefined) === "on" ? RULES_TEXT : "";
+			return effectiveGate(model, undefined) === "on" ? DEFAULT_SECTION : "";
 			} catch (e) { return ""; }
 		},
 	};
@@ -267,6 +265,7 @@ function installTool(ctx) {
 					summary: { type: "string", required: true, description: "给模型阅读的状态总结" },
 				},
 			},
+			render: (_args, value) => [{ type: "text", text: String(value?.summary ?? "") }],
 		},
 		execute: async (args, exec) => {
 			const action = String(args?.action || "status");
@@ -295,7 +294,6 @@ function installTool(ctx) {
 			}
 			return { ok: false, summary: "未知 action：" + action };
 		},
-		render: (_args, value) => [{ type: "text", text: String(value?.summary ?? "") }],
 	}));
 }
 

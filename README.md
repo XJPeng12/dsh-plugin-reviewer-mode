@@ -20,7 +20,7 @@ DeepSeek Harness（DSH）「审查者模式」一体化插件 —— 把 **QA �
 | `qa-review` 技能 | 独立质量审查者 SOP：验收单逐条核对、自动化验证、截图视觉检查、PASS/FAIL + 返工单 |
 | QA 审查官预设 | 用于派发独立审查子代理 |
 
-豁免机制：`.dsh/qa-gate.json` 的 `enabled` 字段与会话级覆盖；用户明说的单点小修可跳过门禁。
+豁免机制：`~/.dsh/reviewer-mode.json` 的 `enabled` 字段与会话级覆盖；用户明说的单点小修可跳过门禁。
 
 ## 安装
 
@@ -30,7 +30,12 @@ DeepSeek Harness（DSH）「审查者模式」一体化插件 —— 把 **QA �
 git clone https://github.com/XJPeng12/dsh-plugin-reviewer-mode.git
 ```
 
-然后在 DSH 中以本地 bundle 方式安装 `<clone>/bundle` 目录（插件管理页导入，或通过插件管理工具 `install_bundle` 指向该路径）。
+然后两步：
+
+1. **落位配套组件**：`powershell -File .\install.ps1`——把 qa-review 技能复制到 `~/.dsh/skills/qa-review/`，把 QA 审查官预设复制到 `E:\deepseek\qa-reviewer-preset\`（路径可用 `-DshHome` / `-PresetTarget` 参数覆盖）；
+2. **安装插件本体**：在 DSH 中以本地 bundle 方式安装 `<clone>/bundle` 目录（插件管理页导入，或通过插件管理工具 `install_bundle` 指向该路径）。
+
+装好后说一句「打开审查者模式」，或调用 `reviewer_mode enableGlobal` 开启门禁。
 
 ## 使用
 
@@ -42,9 +47,12 @@ git clone https://github.com/XJPeng12/dsh-plugin-reviewer-mode.git
 ## 目录结构
 
 ```
+skills/qa-review/SKILL.md  # qa-review 技能（独立审查者 SOP，install.ps1 落位）
+preset/                    # QA 审查官预设（cordis.patch.yml + package.json，install.ps1 落位）
+install.ps1                # 一键部署脚本（技能 + 预设落位）
 bundle/
 ├── package.json      # @local/reviewer-mode，dsh.client 注入 + cordis.patch.yml bundle patch
-├── index.js          # 服务端：guard 拦截 + reviewer_mode 工具 + qa-review 技能/预设注册
+├── index.js          # 服务端：guard 拦截 + reviewer_mode 工具 + 门禁规则注入
 ├── client.js         # Web 客户端：设置页 / composer 可视化
 ├── cordis.patch.yml  # bundle patch：guard 挂载点
 ├── icon.svg          # 插件图标
@@ -53,4 +61,10 @@ bundle/
 
 ## 版本
 
+- v3.1.0
+  - 验收单强化：用户指定技能/规范中的规则（如 Word 编辑规则）必须逐条转化为验收条款并注明来源；
+  - 修复 `reviewer_mode` 工具 `output.render` 位置错误导致的 `userRender is not a function`；
+  - 修复 systemPrompt 门禁规则注入引用未定义 `RULES_TEXT` 而静默失效的问题；
+  - 清理 v2 遗留引用（qa-gate-v2 hooks、`.dsh/qa-gate.json` 旧开关路径，改为实际的 `~/.dsh/reviewer-mode.json`）；
+  - qa-review 技能与预设随仓库分发，`install.ps1` 一键落位。
 - v3.0.0（一体化版本，原 qa-gate / qa-gate-ui 拆分组件已合并）
