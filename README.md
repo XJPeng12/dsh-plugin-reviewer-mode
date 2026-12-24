@@ -1,0 +1,56 @@
+# dsh-plugin-reviewer-mode
+
+DeepSeek Harness（DSH）「审查者模式」一体化插件 —— 把 **QA 交付质量门禁**（qa-review）做成可开关的硬约束。
+
+## 这是什么
+
+产出文件类任务（文档 / 网页 / 代码 / 数据等）交付用户前，强制走三步门禁：
+
+1. **先写验收单**（`qa/<任务名>.acceptance.md`）：需求背景 + 逐条可判定验收条款 + 成品路径；
+2. **独立审查**：由独立审查者按 `qa-review` 技能 SOP 审查（不得自查自过），含视觉验收（Office 逐页渲染读图、网页真实浏览器截图）；
+3. **PASS 才交付**：FAIL 出返工单，修复复审全清零后连同审查报告一起交付。
+
+插件一体化包含五个部分：
+
+| 组成 | 说明 |
+| --- | --- |
+| 写入硬拦截 guard | 服务端拦截写入，未走门禁流程时阻断交付（通过 bundle patch 挂载） |
+| `reviewer_mode` 工具 | 会话级开关：`status / enable / disable / enableGlobal / disableGlobal` |
+| 设置页可视化 | Web 客户端注入（settings + conversation），设置页/composer 直接开关 |
+| `qa-review` 技能 | 独立质量审查者 SOP：验收单逐条核对、自动化验证、截图视觉检查、PASS/FAIL + 返工单 |
+| QA 审查官预设 | 用于派发独立审查子代理 |
+
+豁免机制：`.dsh/qa-gate.json` 的 `enabled` 字段与会话级覆盖；用户明说的单点小修可跳过门禁。
+
+## 安装
+
+要求 DSH >= 0.3.0-rc.1（`engines.dsh`）。
+
+```bash
+git clone https://github.com/XJPeng12/dsh-plugin-reviewer-mode.git
+```
+
+然后在 DSH 中以本地 bundle 方式安装 `<clone>/bundle` 目录（插件管理页导入，或通过插件管理工具 `install_bundle` 指向该路径）。
+
+## 使用
+
+- **会话内开关**：对 Agent 说「打开/关闭审查者模式」，或直接调用 `reviewer_mode` 工具；
+- **全局默认**：`reviewer_mode` 工具的 `enableGlobal / disableGlobal`，未单独覆盖的会话跟随全局；
+- **设置页**：DSH 设置页「审查者模式」面板可视化开关；
+- **门禁生效标志**：`~/.dsh/AGENTS.md` 中的 `<!-- QA-GATE:START/END -->` 段由本插件管理，请勿手工编辑。
+
+## 目录结构
+
+```
+bundle/
+├── package.json      # @local/reviewer-mode，dsh.client 注入 + cordis.patch.yml bundle patch
+├── index.js          # 服务端：guard 拦截 + reviewer_mode 工具 + qa-review 技能/预设注册
+├── client.js         # Web 客户端：设置页 / composer 可视化
+├── cordis.patch.yml  # bundle patch：guard 挂载点
+├── icon.svg          # 插件图标
+└── pnpm-lock.yaml
+```
+
+## 版本
+
+- v3.0.0（一体化版本，原 qa-gate / qa-gate-ui 拆分组件已合并）

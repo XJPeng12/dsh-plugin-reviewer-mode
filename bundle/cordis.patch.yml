@@ -1,0 +1,8 @@
+# 审查者模式一体化插件：原生 guard 硬拦截 + reviewer_mode 工具 + 设置页/composer 控件 + 门禁规则注入
+# （QA 审查官预设由独立 bundle @local/dsh-qa-reviewer-preset 提供，避免 preset 声明冲突）
+- insert:
+    - id: reviewer-mode
+      name: '@local/reviewer-mode'
+      config:
+        enabled: true
+        route: /reviewer-mode-config

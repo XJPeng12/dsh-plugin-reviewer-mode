@@ -1,0 +1,37 @@
+{
+  "name": "@local/reviewer-mode",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "审查者模式一体化插件：写入硬拦截 guard + reviewer_mode 会话开关工具 + 设置页/composer 可视化 + qa-review 技能 + QA 审查官预设",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg"
+  ],
+  "dependencies": {
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.1"
+  }
+}
