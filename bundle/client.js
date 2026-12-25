@@ -145,6 +145,33 @@ window.__ModuleLoader__.load({
       } catch { return 'zh'; }
     }
 
+    /* ---------- 会话门禁状态缓存：切换会话时先按上次已知状态秒渲染，再后台校准 ---------- */
+
+    const STATE_CACHE_KEY = 'qag.gateCache.v1';
+
+    function cacheRead() {
+      try {
+        const raw = localStorage.getItem(STATE_CACHE_KEY);
+        const obj = raw ? JSON.parse(raw) : null;
+        return obj && typeof obj === 'object'
+          ? { global: typeof obj.global === 'string' ? obj.global : null, sessions: (obj.sessions && typeof obj.sessions === 'object') ? obj.sessions : {} }
+          : { global: null, sessions: {} };
+      } catch { return { global: null, sessions: {} }; }
+    }
+
+    function cacheWrite(mutate) {
+      try {
+        const c = cacheRead();
+        mutate(c);
+        localStorage.setItem(STATE_CACHE_KEY, JSON.stringify(c));
+      } catch { /* localStorage 不可用时退化为无缓存行为 */ }
+    }
+
+    function cachedFor(sessionId) {
+      const c = cacheRead();
+      return (sessionId && c.sessions[sessionId]) || c.global || null;
+    }
+
     /* ---------- Settings 页（全局默认 + 会话覆盖） ---------- */
 
     function GatePage(props) {
@@ -341,8 +368,8 @@ window.__ModuleLoader__.load({
             },
             function QaGateToggle(props) {
               const sessionId = props.sessionId;
-              const [effective, setEffective] = React.useState(null);
-              const [loading, setLoading] = React.useState(true);
+              const [effective, setEffective] = React.useState(() => cachedFor(sessionId));
+              const [busy, setBusy] = React.useState(false);
 
               const refresh = React.useCallback(() => {
                 return fetch(ROUTE_PATH, { cache: 'no-store' })
@@ -351,29 +378,35 @@ window.__ModuleLoader__.load({
                     if (!b || b.ok !== true) return;
                     const row = (b.sessions || []).find((s) => s.sessionId === sessionId);
                     const g = row ? (row.override ?? (b.gate && b.gate.enabled ? 'on' : 'off')) : (b.gate && b.gate.enabled ? 'on' : 'off');
+                    const global = b.gate && b.gate.enabled ? 'on' : 'off';
+                    cacheWrite((c) => { c.global = global; if (sessionId) c.sessions[sessionId] = g; });
                     setEffective(g);
-                    setLoading(false);
                   })
-                  .catch(() => { setLoading(false); });
+                  .catch(() => {});
               }, [sessionId]);
 
               React.useEffect(() => {
+                setEffective(cachedFor(sessionId)); // 会话切换：先按缓存稳住显示，再由 refresh 校准
                 refresh();
                 const timer = setInterval(refresh, 15000);
                 return () => clearInterval(timer);
               }, [sessionId, refresh]);
 
               const flip = () => {
-                if (loading) return;
+                if (busy || !sessionId) return;
                 const target = effective === 'on' ? 'off' : 'on';
+                setEffective(target); // 乐观更新 + 写缓存，切换会话也立即看到
+                cacheWrite((c) => { c.sessions[sessionId] = target; });
+                setBusy(true);
                 fetch(ROUTE_PATH, {
                   method: 'POST',
                   headers: { 'content-type': 'application/json' },
                   body: JSON.stringify({ sessionId: sessionId, gate: target }),
                 })
                   .then((r) => r.json())
-                  .then(() => { setEffective(target); })
-                  .catch(() => {});
+                  .then(() => { refresh(); })
+                  .catch(() => {})
+                  .finally(() => { setBusy(false); });
               };
 
               const on = effective === 'on';
@@ -383,7 +416,7 @@ window.__ModuleLoader__.load({
                 title: on
                   ? '审查者模式：本会话开启中，点击关闭（仅本会话，不影响其他会话与全局默认）'
                   : '审查者模式：本会话已关闭，点击开启（仅本会话）',
-                disabled: loading,
+                disabled: busy,
                 onClick: flip,
               },
                 h('span', { className: 'qag-chip-label' }, '审查者模式'),
