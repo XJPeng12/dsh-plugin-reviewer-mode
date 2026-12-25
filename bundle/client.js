@@ -376,9 +376,10 @@ window.__ModuleLoader__.load({
                   .then((r) => r.json())
                   .then((b) => {
                     if (!b || b.ok !== true) return;
-                    const row = (b.sessions || []).find((s) => s.sessionId === sessionId);
-                    const g = row ? (row.override ?? (b.gate && b.gate.enabled ? 'on' : 'off')) : (b.gate && b.gate.enabled ? 'on' : 'off');
                     const global = b.gate && b.gate.enabled ? 'on' : 'off';
+                    // 优先读原始覆盖映射（不依赖会话清单服务），无覆盖时跟随全局
+                    const override = sessionId && b.overrides ? b.overrides[sessionId] : undefined;
+                    const g = override === 'on' || override === 'off' ? override : global;
                     cacheWrite((c) => { c.global = global; if (sessionId) c.sessions[sessionId] = g; });
                     setEffective(g);
                   })

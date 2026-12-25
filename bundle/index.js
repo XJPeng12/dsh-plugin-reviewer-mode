@@ -299,10 +299,11 @@ function installTool(ctx) {
 
 /* ---------- 设置 API（route） ---------- */
 
-function sessionList(ctx, model) {
+async function sessionList(ctx, model) {
 	const rows = [];
 	try {
-		const records = ctx.sessionQuery.listSessions();
+		let records = ctx.sessionQuery?.listSessions?.();
+		if (records && typeof records.then === "function") records = await records;
 		for (const record of Array.isArray(records) ? records : []) {
 			const header = record?.header;
 			const sessionId = typeof header?.id === "string" ? header.id : undefined;
@@ -377,8 +378,9 @@ export function apply(ctx, rawConfig) {
 					}
 					if (req.method === "GET" || req.method === "HEAD") {
 						const model = readGate(ctx);
+						const body = JSON.stringify({ ok: true, enabled: model.enabled, gate: gateStatus(ctx), sessions: await sessionList(ctx, model), overrides: model.sessions || {} });
 						res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-						res.end(JSON.stringify({ ok: true, enabled: model.enabled, gate: gateStatus(ctx), sessions: sessionList(ctx, model) }));
+						res.end(body);
 						return;
 					}
 					if (req.method === "POST") {
@@ -387,7 +389,7 @@ export function apply(ctx, rawConfig) {
 							body += chunk;
 							if (body.length > MAX_BODY_BYTES) req.destroy();
 						});
-						req.on("end", () => {
+						req.on("end", async () => {
 							try {
 								const parsed = JSON.parse(body || "{}");
 								if (typeof parsed.enabled === "boolean") setGlobal(ctx, parsed.enabled);
@@ -404,7 +406,7 @@ export function apply(ctx, rawConfig) {
 								}
 								const fresh = readGate(ctx);
 								res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-								res.end(JSON.stringify({ ok: true, enabled: fresh.enabled, gate: gateStatus(ctx), sessions: sessionList(ctx, fresh) }));
+								res.end(JSON.stringify({ ok: true, enabled: fresh.enabled, gate: gateStatus(ctx), sessions: await sessionList(ctx, fresh), overrides: fresh.sessions || {} }));
 							} catch (error) {
 								res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
 								res.end(JSON.stringify({ ok: false, error: String(error) }));
@@ -426,8 +428,6 @@ export function apply(ctx, rawConfig) {
 		}
 	};
 	registerRoute(1);
-
-	/* 临时诊断路由：返回全部预设的激活状态（含 broken 原因），排查用 */
 
 	return () => {
 		for (const d of [disposeTool, disposeGuard, disposeSection, disposeRoute]) {
