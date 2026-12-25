@@ -32,7 +32,7 @@ git clone https://github.com/XJPeng12/dsh-plugin-reviewer-mode.git
 
 然后两步：
 
-1. **落位配套组件**：`powershell -File .\install.ps1`——把 qa-review 技能复制到 `~/.dsh/skills/qa-review/`，把 QA 审查官预设复制到 `E:\deepseek\qa-reviewer-preset\`（路径可用 `-DshHome` / `-PresetTarget` 参数覆盖）；
+1. **落位配套组件**：`powershell -File .\install.ps1`——把 qa-review 技能复制到 `~/.dsh/skills/qa-review/`，把 QA 审查官预设复制到 `~/.dsh/presets/qa-reviewer-preset/`（跟随 DSH 主目录，无盘符依赖；路径可用 `-DshHome` / `-PresetTarget` 参数覆盖）；
 2. **安装插件本体**：在 DSH 中以本地 bundle 方式安装 `<clone>/bundle` 目录（插件管理页导入，或通过插件管理工具 `install_bundle` 指向该路径）。
 
 装好后说一句「打开审查者模式」，或调用 `reviewer_mode enableGlobal` 开启门禁。
@@ -59,8 +59,23 @@ bundle/
 └── pnpm-lock.yaml
 ```
 
+## 配置（可选）
+
+在 profile 的 patch 层为 `include:reviewer-mode` 覆写 cordis 入口配置：
+
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `route` | `/reviewer-mode-config` | 设置页同源 API 路径 |
+| `exemptDirs` | `[]` | 追加豁免**目录**：这些目录下的写入不触发验收单检查（新机器适配用） |
+| `exemptExact` | `[]` | 追加豁免**文件**（精确路径） |
+
+内置豁免（无需配置）：DSH 主目录、用户主目录、插件自身目录；另保留历史机器的固定路径（其他机器不存在、无副作用）。
+
 ## 版本
 
+- v3.1.1
+  - 预设落位默认目录改为 `~/.dsh/presets/qa-reviewer-preset/`（跟随 DSH 主目录，跨机器可移植；旧 E 盘路径仅作状态检测回退）；
+  - guard 豁免区去除硬编码依赖：内置插件自身目录（可移植），历史固定路径保留兼容本机，支持 cordis 配置 `exemptDirs` / `exemptExact` 追加。
 - v3.1.0
   - 验收单强化：用户指定技能/规范中的规则（如 Word 编辑规则）必须逐条转化为验收条款并注明来源；
   - 修复 `reviewer_mode` 工具 `output.render` 位置错误导致的 `userRender is not a function`；

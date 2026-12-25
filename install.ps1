@@ -1,12 +1,17 @@
-# reviewer-mode 一键部署（bundle 之外的配套组件落位）
+﻿# reviewer-mode 一键部署（bundle 之外的配套组件落位）
 # 用法：在仓库根目录执行  powershell -File .\install.ps1
 # 可选参数：-DshHome <DSH 主目录>  -PresetTarget <预设安装目录>
 param(
     [string]$DshHome = "$HOME\.dsh",
-    [string]$PresetTarget = "E:\deepseek\qa-reviewer-preset"
+    [string]$PresetTarget = ""
 )
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
+
+# 预设默认落位：跟随 DSH 主目录（跨机器通用），不再依赖任何盘符
+if ([string]::IsNullOrWhiteSpace($PresetTarget)) {
+    $PresetTarget = Join-Path $DshHome "presets\qa-reviewer-preset"
+}
 
 # 1) qa-review 技能 -> <DshHome>\skills\qa-review\SKILL.md
 $skillSrc = Join-Path $repoRoot "skills\qa-review\SKILL.md"
@@ -15,7 +20,7 @@ New-Item -Path $skillDir -ItemType Directory -Force | Out-Null
 Copy-Item $skillSrc (Join-Path $skillDir "SKILL.md") -Force
 Write-Host "[ok] qa-review 技能 -> $skillDir\SKILL.md"
 
-# 2) QA 审查官预设 -> <PresetTarget>（插件默认引用 E:\deepseek\qa-reviewer-preset\cordis.patch.yml）
+# 2) QA 审查官预设 -> <PresetTarget>（插件按 DSH 主目录解析同一路径做状态检测）
 New-Item -Path $PresetTarget -ItemType Directory -Force | Out-Null
 Copy-Item (Join-Path $repoRoot "preset\*") $PresetTarget -Force
 Write-Host "[ok] QA 审查官预设 -> $PresetTarget"

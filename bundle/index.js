@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
 import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 
 export const name = "reviewer-mode";
@@ -71,8 +72,14 @@ function paths(ctx) {
 		switchFile: join(dsh, "reviewer-mode.json"),
 		sectionFile: join(dsh, "reviewer-mode.section.md"),
 		skill: join(dsh, "skills", "qa-review", "SKILL.md"),
-		preset: "E:/deepseek/qa-reviewer-preset/cordis.patch.yml",
+		// 预设落位默认目录：跟随 DSH 主目录（跨机器可用）；旧版固定 E 盘路径仅作兼容回退
+		preset: join(dsh, "presets", "qa-reviewer-preset", "cordis.patch.yml"),
+		presetLegacy: "E:/deepseek/qa-reviewer-preset/cordis.patch.yml",
 	};
+}
+
+function currentBundleDir() {
+	try { return dirname(fileURLToPath(import.meta.url)); } catch { return undefined; }
 }
 
 /* ---------- 门禁模型 ---------- */
@@ -115,7 +122,7 @@ function gateStatus(ctx) {
 		components: {
 			agentsRule: hasAgentsSection(readAgents(paths(ctx).agents)) || existsSync(paths(ctx).sectionFile) ? "installed" : "missing",
 			skill: existsSync(paths(ctx).skill) ? "installed" : "missing",
-			preset: existsSync(paths(ctx).preset) ? "installed" : "missing",
+			preset: [paths(ctx).preset, paths(ctx).presetLegacy].some((p) => existsSync(p)) ? "installed" : "missing",
 		},
 	};
 }
@@ -172,17 +179,25 @@ function within(fp, dir) {
 	return n.startsWith(d.endsWith("\\") ? d : d + "\\") || n === d;
 }
 
-function installGuard(ctx, dshHome) {
-	const exemptExact = ["E:\\env.md"];
+function installGuard(ctx, dshHome, config = {}) {
+	/* 豁免区三层：内置可移植项（DSH 主目录 / 用户主目录 / 插件自身目录）
+	   + 历史机器固定路径（他机不存在、判空无害，保留以兼容本机开发流）
+	   + cordis 配置追加（exemptDirs / exemptExact，见 README）。 */
+	const bundleDir = currentBundleDir();
+	const extraDirs = Array.isArray(config.exemptDirs) ? config.exemptDirs.filter((p) => typeof p === "string" && p.length > 0) : [];
+	const extraExact = Array.isArray(config.exemptExact) ? config.exemptExact.filter((p) => typeof p === "string" && p.length > 0) : [];
+	const exemptExact = ["E:\\env.md", ...extraExact];
 	const exemptDirs = [
 		dshHome,
+		homedir(),
+		...(bundleDir !== undefined ? [bundleDir] : []),
 		"E:\\tools",
 		"E:\\deepseek\\my-plugins",
 		"E:\\deepseek\\qa",
 		"E:\\deepseek\\qa-reviewer-preset",
 		"E:\\deepseek\\qa-gate-v2",
 		"E:\\deepseek\\qa-gate-kit",
-		homedir(),
+		...extraDirs,
 	];
 	return ctx.tools.guard((execution) => {
 		try {
@@ -360,7 +375,7 @@ export function apply(ctx, rawConfig) {
 	ctx.logger?.info?.(`${name}: 激活（route=${config.route}，dshHome=${dshHome}）`);
 
 	const disposeTool = installTool(ctx);
-	const disposeGuard = installGuard(ctx, dshHome);
+	const disposeGuard = installGuard(ctx, dshHome, config);
 	const disposeSection = installSection(ctx);
 
 	let disposeRoute = null;
